@@ -20,7 +20,7 @@ object AppUpdateChecker {
         Log.i(TAG, "checkUpdate: current=$current, latest=$latest")
 
         if (current < latest) {
-            val ass = getApkDownloadUrl(rel.assets)
+            val ass = getApkDownloadUrl(rel.assets) ?: return UpdateResult()
             return UpdateResult(
                 version = rel.tagName,
                 content = rel.body,
@@ -33,14 +33,17 @@ object AppUpdateChecker {
         return UpdateResult()
     }
 
-    private fun getApkDownloadUrl(assets: List<Github.Release.Asset>): Github.Release.Asset {
-        val abi = Build.SUPPORTED_ABIS[0]
+    private fun getApkDownloadUrl(assets: List<Github.Release.Asset>): Github.Release.Asset? {
+        val apkAssets = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+        if (apkAssets.isEmpty()) return null
 
+        val abi = Build.SUPPORTED_ABIS.firstOrNull()
         // 最大的为全量apk
-        val apkUniversal = assets.sortedByDescending { it.size }[0]
+        val apkUniversal = apkAssets.maxByOrNull { it.size }
         // 根据CPU ABI判断精简版apk
-        val liteApk =
-            assets.find { it.name.endsWith("${abi}.apk") }
+        val liteApk = abi?.let {
+            apkAssets.find { asset -> asset.name.endsWith("${it}.apk", ignoreCase = true) }
+        }
 
         return liteApk ?: apkUniversal
     }

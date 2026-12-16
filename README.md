@@ -1,13 +1,15 @@
 ![MIT](https://img.shields.io/badge/license-MIT-green)
 [![Crowdin](https://img.shields.io/badge/Localization-Crowdin-blueviolet?logo=Crowdin)](https://crowdin.com/project/tts-server)
 
-[![CI](https://github.com/jing332/tts-server-android/actions/workflows/release.yml/badge.svg)](https://github.com/jing332/tts-server-android/actions/workflows/release.yml)
-[![CI](https://github.com/jing332/tts-server-android/actions/workflows/test.yml/badge.svg)](https://github.com/jing332/tts-server-android/actions/workflows/test.yml)
+[![CI](https://github.com/fcki1984/tts-server-android/actions/workflows/release.yml/badge.svg)](https://github.com/fcki1984/tts-server-android/actions/workflows/release.yml)
+[![CI](https://github.com/fcki1984/tts-server-android/actions/workflows/test.yml/badge.svg)](https://github.com/fcki1984/tts-server-android/actions/workflows/test.yml)
 
-![GitHub release](https://img.shields.io/github/downloads/jing332/tts-server-android/total)
-![GitHub release (latest by date)](https://img.shields.io/github/downloads/jing332/tts-server-android/latest/total)
+![GitHub release](https://img.shields.io/github/downloads/fcki1984/tts-server-android/total)
+![GitHub release (latest by date)](https://img.shields.io/github/downloads/fcki1984/tts-server-android/latest/total)
 
-# TTS Server [![](https://img.shields.io/badge/Q%E7%BE%A4-124841768-blue)](https://jq.qq.com/?_wv=1027&k=y7WCDjEA)
+# TTS Server (Personal Maintenance Fork)
+
+> 本仓库为 [jing332/tts-server-android](https://github.com/jing332/tts-server-android) 的个人持续维护分支，感谢原作者的开源贡献。
 
 <details>
   <summary>查看截图</summary>
@@ -21,17 +23,9 @@
 
 # Download
 
-* [Stable - 稳定版(Releases)](https://github.com/jing332/tts-server-android/releases)
+* [Stable - 稳定版(Releases)](https://github.com/fcki1984/tts-server-android/releases)
 
-* [Dev - 开发版(Actions 需登陆Github账户)](https://github.com/jing332/tts-server-android/actions)
-
-## Actions mirror
-
-app: https://jing332.lanzn.com/b09jpjd2d
-
-dev: https://jing332.lanzn.com/b09ig9qla
-
-密码Password: 1234
+* [Dev - 开发版(Actions 需登陆Github账户)](https://github.com/fcki1984/tts-server-android/actions)
 
 
 # Grateful
@@ -77,25 +71,23 @@ dev: https://jing332.lanzn.com/b09ig9qla
 
 # Build
 
-### Android Studio:
-在项目根目录下新建文件 `local.properties` 并写入如下内容：
+### Android Studio / 本地构建:
+Debug 与未配置签名的 Release 构建可直接运行（会自动回退到默认 debug 签名）。如需使用自定义正式签名，在项目根目录下新建或编辑 `local.properties` 并写入如下内容：
 ```
-KEY_PATH=E\:\\Android\\key\\sign.jks (签名文件)
-KEY_PASSWORD= 密码
-ALIAS_NAME= 别名
-ALIAS_PASSWORD= 别名密码
+KEY_PATH=/path/to/sign.jks
+KEY_PASSWORD=密码
+ALIAS_NAME=别名
+ALIAS_PASSWORD=别名密码
 ```
-
-
 
 ### Github Actions:
 > 详见 https://www.cnblogs.com/jing332/p/17452492.html
 
-使用 Git Bash 对签名文件进行无换行Base64编码: `openssl base64 < key.jks | tr -d '\r\n' | tee key.jks.base64.txt`
+使用 Git Bash 对签名文件进行无换行 Base64 编码: `openssl base64 < key.jks | tr -d '\r\n' | tee key.jks.base64.txt`
 
-分别添加如下四个安全变量 (Repository secrets):
-> 前往以下链接：https://github.com/你的用户名/tts-server-android/settings/secrets/actions
+如需使用自定义正式签名，请添加如下四个安全变量 (Repository secrets)（未配置时工作流将自动回退至 debug 签名以便编译测试）：
+> 前往以下链接：https://github.com/fcki1984/tts-server-android/settings/secrets/actions
 * `ALIAS_NAME` 别名
 * `ALIAS_PASSWORD` 别名密码
 * `KEY_PASSWORD` 密码
-* `KEY_STORE` 前面生成的 sign.jks.base64.txt 内容
+* `KEY_STORE` 前面生成的 `key.jks.base64.txt` 内容

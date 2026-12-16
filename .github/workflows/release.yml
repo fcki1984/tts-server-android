@@ -8,19 +8,20 @@ on:
       - "CHANGELOG.md"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
       matrix:
-        product: [ { name: "App原版", value: app } ]
-
+        product:
+          - { name: "App原版", value: app }
       fail-fast: false
     runs-on: ubuntu-latest
     env:
       product: ${{ matrix.product.value }}
-      product_name: ${{matrix.product.value}}
       outputs_dir: "${{ github.workspace }}/app/build/outputs"
-      ver_name: ""
 
     steps:
       - uses: actions/checkout@v4
@@ -30,25 +31,32 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Init Signature
+      - name: Init Signature (optional)
+        env:
+          ALIAS_NAME: ${{ secrets.ALIAS_NAME }}
+          ALIAS_PASSWORD: ${{ secrets.ALIAS_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_STORE: ${{ secrets.KEY_STORE }}
         run: |
-          touch local.properties
-          echo ALIAS_NAME='${{ secrets.ALIAS_NAME }}' >> local.properties
-          echo ALIAS_PASSWORD='${{ secrets.ALIAS_PASSWORD }}' >> local.properties
-          echo KEY_PASSWORD='${{ secrets.KEY_PASSWORD }}' >> local.properties
-          echo KEY_PATH='./key.jks' >> local.properties
-          # 从Secrets读取无换行符Base64解码, 然后保存到到app/key.jks
-          echo ${{ secrets.KEY_STORE }} | base64 --decode > $GITHUB_WORKSPACE/app/key.jks
+          if [ -n "$KEY_STORE" ] && [ -n "$KEY_PASSWORD" ] && [ -n "$ALIAS_NAME" ] && [ -n "$ALIAS_PASSWORD" ]; then
+            printf 'ALIAS_NAME=%s\n' "$ALIAS_NAME" >> local.properties
+            printf 'ALIAS_PASSWORD=%s\n' "$ALIAS_PASSWORD" >> local.properties
+            printf 'KEY_PASSWORD=%s\n' "$KEY_PASSWORD" >> local.properties
+            printf 'KEY_PATH=%s\n' './key.jks' >> local.properties
+            printf '%s' "$KEY_STORE" | base64 --decode > "$GITHUB_WORKSPACE/app/key.jks"
+          else
+            echo "::warning::Signing secrets not configured; APK will be signed with default debug keystore."
+          fi
 
       - name: Build with Gradle
         run: |
           chmod +x gradlew
-          ./gradlew assemble${{ env.product }}release --build-cache --parallel --daemon --warning-mode all
+          ./gradlew "assemble${{ env.product }}Release" --build-cache --parallel --warning-mode all
 
       - name: Init environment variable
         run: |
@@ -64,16 +72,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: "TTS-Server_${{ env.product }}_${{ env.ver_name }}"
-          path: ${{env.outputs_dir}}/apk/${{ env.product }}/release/*${{ env.ver_name }}.apk
+          path: ${{ env.outputs_dir }}/apk/${{ env.product }}/release/*${{ env.ver_name }}.apk
 
-
-      - uses: softprops/action-gh-release@v0.1.15
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
           name: ${{ env.ver_name }}
           tag_name: ${{ env.ver_name }}
           body_path: ${{ github.workspace }}/CHANGELOG.md
           draft: false
           prerelease: false
-          files: ${{env.outputs_dir}}/apk/${{ env.product }}/release/*.apk
+          files: ${{ env.outputs_dir }}/apk/${{ env.product }}/release/*.apk
         env:
-          GITHUB_TOKEN: ${{ secrets.TOKEN }}    
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
