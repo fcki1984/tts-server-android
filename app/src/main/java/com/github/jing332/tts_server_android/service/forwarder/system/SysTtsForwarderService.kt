@@ -17,7 +17,7 @@ import com.github.jing332.tts_server_android.conf.SystemTtsForwarderConfig
 import com.github.jing332.tts_server_android.help.LocalTtsEngineHelper
 import com.github.jing332.tts_server_android.service.forwarder.AbsForwarderService
 import com.github.jing332.tts_server_android.service.systts.SystemTtsService
-import com.github.michaelbull.result.onFailure
+import com.github.michaelbull.result.getOrElse
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.File
 
@@ -91,9 +91,9 @@ class SysTtsForwarderService(
                     params = AudioParams(speed = speed, pitch = pitch)
                 )
 
-                return file.onFailure {
+                return file.getOrElse {
                     return null
-                }.value
+                }
             }
 
             override suspend fun voices(engine: String): List<Voice> {

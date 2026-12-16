@@ -22,6 +22,7 @@ import com.github.jing332.tts.synthesizer.event.NormalEvent
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getOrElse
 import com.github.michaelbull.result.onFailure
 import com.google.common.collect.ImmutableList
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -106,7 +107,7 @@ internal class DefaultResultProcessor(
         }
 
         try {
-            val stream = getAudioStream(ins, request).onFailure { return Err(it) }.value
+            val stream = getAudioStream(ins, request).getOrElse { return Err(it) }
 
             val pipelines = listOf(
                 if (context.cfg.silenceSkipEnabled()) skipAudioProcessor else null,

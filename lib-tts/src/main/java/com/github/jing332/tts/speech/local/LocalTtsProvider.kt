@@ -7,6 +7,7 @@ import com.github.jing332.tts.exception.EngineException
 import com.github.jing332.tts.speech.EngineState
 import com.github.jing332.tts.speech.TextToSpeechProvider
 import com.github.jing332.tts.synthesizer.SystemParams
+import com.github.michaelbull.result.getOrElse
 import com.github.michaelbull.result.onFailure
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.InputStream
@@ -43,11 +44,11 @@ class LocalTtsProvider(
             voice = source.voice,
             extraParams = source.extraParams ?: emptyList(),
             init(source, params)
-        ).onFailure {
+        ).getOrElse {
             onDestroy()
             onInit()
             throw EngineException(it.toString())
-        }.value
+        }
     }
 
     override suspend fun syncPlay(params: SystemParams, source: LocalTtsSource) {

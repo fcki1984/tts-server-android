@@ -65,6 +65,7 @@ import com.github.jing332.tts_server_android.service.systts.help.TextProcessor
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getOrElse
 import com.github.michaelbull.result.onFailure
 import com.github.michaelbull.result.onSuccess
 import com.github.michaelbull.result.runCatching
@@ -334,12 +335,12 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
 
         runBlocking {
              // If the voiceName is not empty, get the configuration ID from the voiceName.
-            var cfgId: Long? = getConfigIdFromVoiceName(request.voiceName ?: "").onFailure {
+            val cfgId: Long? = getConfigIdFromVoiceName(request.voiceName ?: "").getOrElse {
                 longToast(R.string.voice_name_bad_format)
                 callback.error(TextToSpeech.ERROR_INVALID_REQUEST)
                 callback.done()
                 return@runBlocking
-            }.value
+            }
             synthesizerJob = mScope.launch {
                 mTtsManager?.synthesize(
                     params = SystemParams(text = request.charSequenceText.toString()),
@@ -543,14 +544,14 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
         }
     }
 
-    private fun logD(msg: String) = logger.debug(msg)
-    private fun logI(msg: String) = logger.info(msg)
-    private fun logW(msg: String) = logger.warn(msg)
+    private fun logD(msg: String) = logger.debug { msg }
+    private fun logI(msg: String) = logger.info { msg }
+    private fun logW(msg: String) = logger.warn { msg }
     private fun logE(msg: String, throwable: Throwable? = null) {
         updateNotification("⚠️ " + getString(R.string.error), msg)
         Log.e(TAG, msg, throwable)
 
-        logger.error(msg)
+        logger.error(throwable) { msg }
     }
 
     @Throws(Resources.NotFoundException::class)

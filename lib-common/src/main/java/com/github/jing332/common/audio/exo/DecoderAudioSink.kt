@@ -2,6 +2,7 @@ package com.github.jing332.common.audio.exo
 
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.AuxEffectInfo
+import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
@@ -33,6 +34,8 @@ class DecoderAudioSink(
     override fun getFormatSupport(format: Format): Int = SINK_FORMAT_SUPPORTED_WITH_TRANSCODING
 
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long = timeUs
+
+    override fun getAudioTrackBufferSizeUs(): Long = C.TIME_UNSET
 
     override fun configure(
         inputFormat: Format,
