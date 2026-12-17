@@ -12,58 +12,74 @@ import androidx.media3.exoplayer.source.MediaSource
 import com.drake.net.utils.withMain
 import com.github.jing332.common.audio.ExoPlayerHelper
 import com.github.jing332.common.utils.runOnUI
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.InputStream
 import java.nio.ByteBuffer
-import kotlin.coroutines.Continuation
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 @SuppressLint("UnsafeOptInUsageError")
 class ExoAudioDecoder(val context: Context) {
-    private var mContinuation: Continuation<Unit>? = null
+    private val mContinuation = AtomicReference<CancellableContinuation<Unit>?>(null)
     var callback: Callback? = null
 
-    private val exoPlayer by lazy {
-        val rendererFactory = object : DefaultRenderersFactory(context) {
-            override fun buildAudioSink(
-                context: Context,
-                enableFloatOutput: Boolean,
-                enableAudioTrackPlaybackParams: Boolean
-            ): AudioSink? {
-                return DecoderAudioSink(
-                    onPcmBuffer = {
-                        callback?.onReadPcmAudio(it)
-                    },
-                    onEndOfStream = {
+    private var mExoPlayer: ExoPlayer? = null
 
-                    }
-                )
-            }
-        }
-
-        ExoPlayer.Builder(context, rendererFactory).build().apply {
-            addListener(object : Player.Listener {
-                @SuppressLint("SwitchIntDef")
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    when (playbackState) {
-                        ExoPlayer.STATE_ENDED -> {
-                            mContinuation?.resume(Unit)
+    private fun getOrCreatePlayer(): ExoPlayer {
+        return mExoPlayer ?: run {
+            val rendererFactory = object : DefaultRenderersFactory(context) {
+                override fun buildAudioSink(
+                    context: Context,
+                    enableFloatOutput: Boolean,
+                    enableAudioTrackPlaybackParams: Boolean
+                ): AudioSink {
+                    return DecoderAudioSink(
+                        onPcmBuffer = {
+                            callback?.onReadPcmAudio(it)
+                        },
+                        onEndOfStream = {
                         }
+                    )
+                }
+            }
+
+            ExoPlayer.Builder(context, rendererFactory).build().apply {
+                addListener(object : Player.Listener {
+                    @SuppressLint("SwitchIntDef")
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        when (playbackState) {
+                            ExoPlayer.STATE_ENDED -> {
+                                resumeSuccess()
+                            }
+                        }
+
+                        super.onPlaybackStateChanged(playbackState)
                     }
 
-                    super.onPlaybackStateChanged(playbackState)
-                }
+                    override fun onPlayerError(error: PlaybackException) {
+                        super.onPlayerError(error)
+                        resumeError(error)
+                    }
+                })
 
-                override fun onPlayerError(error: PlaybackException) {
-                    super.onPlayerError(error)
-                    mContinuation?.resumeWithException(error)
-                }
-            })
+                playWhenReady = true
+            }.also { mExoPlayer = it }
+        }
+    }
 
-            playWhenReady = true
+    private fun resumeSuccess() {
+        val cont = mContinuation.getAndSet(null)
+        if (cont != null && cont.isActive) {
+            cont.resume(Unit)
+        }
+    }
+
+    private fun resumeError(error: Throwable) {
+        val cont = mContinuation.getAndSet(null)
+        if (cont != null && cont.isActive) {
+            cont.resumeWithException(error)
         }
     }
 
@@ -79,29 +95,36 @@ class ExoAudioDecoder(val context: Context) {
     }
 
     private suspend fun decodeInternal(mediaSource: MediaSource) {
-        withMain {
-            if (exoPlayer.isReleased)
-                throw IllegalStateException("ExoPlayer is released")
-
-            exoPlayer.setMediaSource(mediaSource)
-            exoPlayer.prepare()
-        }
-
         try {
-            // throw ExoPlayerException
             suspendCancellableCoroutine<Unit> { continuation ->
-                mContinuation = continuation
+                mContinuation.set(continuation)
                 continuation.invokeOnCancellation {
+                    mContinuation.compareAndSet(continuation, null)
                     runOnUI {
-                        exoPlayer.stop()
+                        mExoPlayer?.let { player ->
+                            if (!player.isReleased) player.stop()
+                        }
+                    }
+                }
+
+                runOnUI {
+                    try {
+                        val player = getOrCreatePlayer()
+                        if (player.isReleased) {
+                            resumeError(IllegalStateException("ExoPlayer is released"))
+                            return@runOnUI
+                        }
+                        player.setMediaSource(mediaSource)
+                        player.prepare()
+                    } catch (t: Throwable) {
+                        resumeError(t)
                     }
                 }
             }
         } finally {
-            mContinuation = null
+            mContinuation.set(null)
         }
     }
-
 
     fun interface Callback {
         fun onReadPcmAudio(byteBuffer: ByteBuffer)
@@ -109,11 +132,12 @@ class ExoAudioDecoder(val context: Context) {
 
     suspend fun destroy() {
         withMain {
-            if (!exoPlayer.isReleased) exoPlayer.release()
+            mExoPlayer?.let { player ->
+                if (!player.isReleased) player.release()
+            }
+            mExoPlayer = null
         }
-        mContinuation?.context?.apply { if (isActive) cancel() }
-        mContinuation = null
+        mContinuation.getAndSet(null)?.cancel()
         callback = null
     }
-
 }

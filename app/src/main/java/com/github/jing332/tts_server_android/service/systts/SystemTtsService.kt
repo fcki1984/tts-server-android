@@ -73,7 +73,8 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -137,7 +138,7 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
     override fun onCreate() {
         super.onCreate()
         updateNotification(getString(R.string.systts_service), "")
-        mScope = CoroutineScope(Dispatchers.IO)
+        mScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         registerGlobalReceiver(
             listOf(ACTION_NOTIFY_KILL_PROCESS, ACTION_NOTIFY_CANCEL), mNotificationReceiver
@@ -156,7 +157,7 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
                 "tts-server:wake_lock"
             )
 
-        mWakeLock?.acquire(60 * 20 * 100)
+        mWakeLock?.acquire(60 * 20 * 1000L)
         mWifiLock.acquire()
 
 
@@ -199,16 +200,28 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
         logger.debug { "service destroy" }
         super.onDestroy()
 
-        mScope.launch(Dispatchers.Main) {
-            mTtsManager?.destroy()
-            mTtsManager = null
-            logger.debug { "destoryed" }
-        }
-        unregisterReceiver(mNotificationReceiver)
-        AppConst.localBroadcast.unregisterReceiver(mLocalReceiver)
+        mNotificationJob?.cancel()
+        mNotificationJob = null
+        synthesizerJob?.cancel()
+        synthesizerJob = null
 
-        mWakeLock?.release()
-        mWifiLock.release()
+        val manager = mTtsManager
+        mTtsManager = null
+        val scopeToCancel = if (::mScope.isInitialized) mScope else null
+        if (manager != null) {
+            CoroutineScope(Dispatchers.Main).launch {
+                runCatching { manager.destroy() }
+                logger.debug { "destoryed" }
+            }
+        }
+        scopeToCancel?.cancel()
+
+        kotlin.runCatching { unregisterReceiver(mNotificationReceiver) }
+        kotlin.runCatching { AppConst.localBroadcast.unregisterReceiver(mLocalReceiver) }
+
+        if (mWakeLock?.isHeld == true) mWakeLock?.release()
+        mWakeLock = null
+        if (mWifiLock.isHeld) mWifiLock.release()
 
         stopForeground(/* removeNotification = */ true)
     }
@@ -371,9 +384,7 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
 
                         is SynthesisError.TextHandle -> {
                             // eventListener already handled
-                            // handleTextProcessorError(it.err)
                             callback.error(TextToSpeech.ERROR_SYNTHESIS)
-                            awaitCancellation()
                         }
 
                         is SynthesisError.PresetMissing -> {
@@ -404,7 +415,7 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
         try {
             val maxBufferSize: Int = callback.maxBufferSize
             var offset = 0
-            while (offset < pcmData.size && mTtsManager!!.isSynthesizing) {
+            while (offset < pcmData.size && mTtsManager?.isSynthesizing == true) {
                 val bytesToWrite = maxBufferSize.coerceAtMost(pcmData.size - offset)
                 callback.audioAvailable(pcmData, offset, bytesToWrite)
                 offset += bytesToWrite
@@ -524,7 +535,7 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
                 }
 
                 ACTION_NOTIFY_CANCEL -> { // 通知按钮{取消}
-                    if (mTtsManager!!.isSynthesizing)
+                    if (mTtsManager?.isSynthesizing == true)
                         onStop() /* 取消当前播放 */
                     else /* 无播放，关闭通知 */ {
                         stopForeground(true)

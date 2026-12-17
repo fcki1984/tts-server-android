@@ -1,25 +1,27 @@
-package com.github.jing332.script;
+package com.github.jing332.script
 
 import android.annotation.SuppressLint
 import android.net.http.SslError
 import android.util.AndroidRuntimeException
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.github.jing332.common.utils.runOnUI
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import org.apache.commons.text.StringEscapeUtils
 import splitties.init.appCtx
-import kotlin.coroutines.Continuation
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.jvm.Throws
 
@@ -32,7 +34,7 @@ class BackstageWebView(
     private val headerMap: Map<String, String> = emptyMap(),
 ) {
     private var mWebView: WebView? = null
-    private var mContinuation: Continuation<Result<String, Error>>? = null
+    private val mContinuation = AtomicReference<CancellableContinuation<Result<String, Error>>?>(null)
 
     sealed interface Error {
         data class E(val code: Int, val description: String) : Error
@@ -41,15 +43,32 @@ class BackstageWebView(
     private val mutex = Mutex()
     suspend fun getHtmlResponse(): Result<String, Error> = coroutineScope {
         mutex.withLock {
-            withContext(Dispatchers.Main) { load() }
-            suspendCancellableCoroutine {
-                mContinuation = it
-                it.invokeOnCancellation {
+            try {
+                suspendCancellableCoroutine { cont ->
+                    mContinuation.set(cont)
+                    cont.invokeOnCancellation {
+                        mContinuation.compareAndSet(cont, null)
+                        runOnUI { destroy() }
+                    }
                     runOnUI {
-                        mWebView?.destroy()
+                        try {
+                            load()
+                        } catch (t: Throwable) {
+                            resumeResult(Err(Error.E(-1, t.message ?: t.toString())))
+                            destroy()
+                        }
                     }
                 }
+            } finally {
+                mContinuation.set(null)
             }
+        }
+    }
+
+    private fun resumeResult(result: Result<String, Error>) {
+        val cont = mContinuation.getAndSet(null)
+        if (cont != null && cont.isActive) {
+            cont.resume(result)
         }
     }
 
@@ -73,7 +92,6 @@ class BackstageWebView(
                 payload.historyUrl
             )
         }
-
     }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -91,30 +109,54 @@ class BackstageWebView(
     }
 
     private fun destroy() {
+        mWebView?.stopLoading()
         mWebView?.destroy()
         mWebView = null
     }
 
-
     private inner class HtmlWebViewClient : WebViewClient() {
-         override fun onPageFinished(view: WebView, url: String) {
-            view.evaluateJavascript(js, object : ValueCallback<String> {
-                override fun onReceiveValue(value: String) {
-                    val str = StringEscapeUtils.unescapeJson(value)
-                    mContinuation?.resume(Ok(str.replace(quoteRegex, "")))
-                    mContinuation = null
-                    destroy()
-                }
+        override fun onPageFinished(view: WebView, url: String) {
+            if (mContinuation.get() == null) return
+            view.evaluateJavascript(js, ValueCallback { value ->
+                val str = if (value == null) "" else StringEscapeUtils.unescapeJson(value)
+                resumeResult(Ok(str.replace(quoteRegex, "")))
+                destroy()
             })
         }
 
-        @SuppressLint("WebViewClientOnReceivedSslError")
+        override fun onReceivedError(
+            view: WebView?,
+            request: WebResourceRequest?,
+            error: WebResourceError?,
+        ) {
+            if (request?.isForMainFrame == true) {
+                resumeResult(
+                    Err(
+                        Error.E(
+                            code = error?.errorCode ?: -1,
+                            description = error?.description?.toString().orEmpty()
+                        )
+                    )
+                )
+                destroy()
+            }
+        }
+
         override fun onReceivedSslError(
             view: WebView?,
             handler: SslErrorHandler?,
             error: SslError?,
         ) {
-            handler?.proceed()
+            handler?.cancel()
+            resumeResult(
+                Err(
+                    Error.E(
+                        code = error?.primaryError ?: -1,
+                        description = "SSL error: ${error?.toString().orEmpty()}"
+                    )
+                )
+            )
+            destroy()
         }
     }
 
@@ -129,8 +171,8 @@ class BackstageWebView(
         data class DataWithBaseUrl(
             val baseUrl: String,
             val data: String,
-            val mimeType: String,
-            val encoding: String,
+            val mimeType: String = "text/html",
+            val encoding: String = "utf-8",
             val historyUrl: String,
         ) : Payload
     }

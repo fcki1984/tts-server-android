@@ -37,6 +37,12 @@ import java.io.InputStream
 abstract class AbstractMixSynthesizer() : Synthesizer {
     companion object {
         const val PROCUDE_CAPACITY: Int = 256
+
+        internal fun shouldSwitchToStandby(
+            hasStandby: Boolean,
+            toggleTry: Int,
+            retries: Int,
+        ): Boolean = hasStandby && toggleTry >= 0 && retries >= toggleTry
     }
 
     private val logger: KLogger
@@ -144,8 +150,9 @@ abstract class AbstractMixSynthesizer() : Synthesizer {
     ) {
         val request = RequestPayload(params, config)
         suspend fun retry() {
-            return if (config.standbyConfig != null && context.cfg.toggleTry() > retries) {
-                event(NormalEvent.StandbyTts(request.copy(config = config.standbyConfig)))
+            val toggleTry = context.cfg.toggleTry()
+            return if (shouldSwitchToStandby(config.standbyConfig != null, toggleTry, retries)) {
+                event(NormalEvent.StandbyTts(request.copy(config = config.standbyConfig!!)))
                 requestAndProcess(channel, params, config.standbyConfig, 0, maxRetries)
             } else {
                 val next = retries + 1

@@ -479,4 +479,6 @@
     <string name="switch_tag">切换标签</string>
     <string name="get_tag_name_failed">获取标签名失败</string>
     <string name="text_processor_init_failed">文本处理器在初始化阶段出现错误，无法继续执行。可能的原因：开启多语音但未指定配置、朗读规则</string>
+    <string name="exclude_from_recent">Exclude From Recent</string>
+    <string name="exclude_from_recent_summary">Hide this application in [Recent Tasks].</string>
 </resources>

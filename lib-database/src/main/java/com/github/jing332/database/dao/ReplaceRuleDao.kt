@@ -92,7 +92,7 @@ interface ReplaceRuleDao {
      */
     fun updateDataAndRefreshOrder(data: ReplaceRule) {
         val list = getListInGroup(data.groupId).toMutableList()
-        list.removeIf { it.id == data.id }
+        list.removeAll { it.id == data.id }
         list.add(min(data.order, list.size), data)
         list.forEachIndexed { index, value -> value.apply { order = index } }
 

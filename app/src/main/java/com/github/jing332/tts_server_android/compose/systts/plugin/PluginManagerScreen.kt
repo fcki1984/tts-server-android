@@ -286,17 +286,17 @@ private fun Item(
                     context.getString(R.string.edit_desc, name)
                 ) { onEdit();true },
                 CustomAccessibilityAction(
-                    context.getString(R.string.plugin_set_vars, name)
+                    context.getString(R.string.plugin_set_vars)
                 ) { onSetVars();true },
                 CustomAccessibilityAction(
                     context.getString(R.string.export_config)
                 ) { onExport();true },
 
                 CustomAccessibilityAction(
-                    context.getString(R.string.clear_cache, name)
+                    context.getString(R.string.clear_cache)
                 ) { onClear();true },
                 CustomAccessibilityAction(
-                    context.getString(R.string.delete, name)
+                    context.getString(R.string.delete)
                 ) { onDelete();true },
             )
     }, onClick = {

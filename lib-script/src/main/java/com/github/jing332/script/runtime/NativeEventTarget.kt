@@ -10,13 +10,14 @@ import org.mozilla.javascript.ScriptRuntime
 import org.mozilla.javascript.Scriptable
 import org.mozilla.javascript.ScriptableObject
 import org.mozilla.javascript.Undefined
+import java.util.concurrent.ConcurrentHashMap
 
 class NativeEventTarget(val scope: ScriptableObject) {
     companion object {
         val logger = KotlinLogging.logger("NativeEventTarget")
     }
 
-    val functions = hashMapOf<String, Function>()
+    val functions = ConcurrentHashMap<String, Function>()
 
     private fun addEventListener(eventName: String, function: Function) {
         functions[eventName] = function
@@ -34,8 +35,12 @@ class NativeEventTarget(val scope: ScriptableObject) {
                 thisObj: Scriptable?,
                 args: Array<out Any>?,
             ): Any {
-                val eventName = args!![0].toString()
-                val function = args[1] as Function
+                if (args == null || args.size < 2) {
+                    throw ScriptRuntime.typeError("on() requires eventName and callback arguments")
+                }
+                val eventName = args[0].toString()
+                val function = args[1] as? Function
+                    ?: throw ScriptRuntime.typeError("Second argument to on() must be a function")
                 addEventListener(eventName, function)
 
                 return Undefined.instance
@@ -49,8 +54,12 @@ class NativeEventTarget(val scope: ScriptableObject) {
                 thisObj: Scriptable?,
                 args: Array<out Any>?,
             ): Any {
-                val eventName = args!![0].toString()
-                val function = args[1] as Function
+                if (args == null || args.size < 2) {
+                    throw ScriptRuntime.typeError("addEventListener() requires eventName and callback arguments")
+                }
+                val eventName = args[0].toString()
+                val function = args[1] as? Function
+                    ?: throw ScriptRuntime.typeError("Second argument to addEventListener() must be a function")
                 addEventListener(eventName, function)
                 return Undefined.instance
             }
@@ -58,7 +67,6 @@ class NativeEventTarget(val scope: ScriptableObject) {
     }
 
     fun emit(eventName: String, vararg args: Any?) {
-//        logger.debug { "emit: $eventName, ${args.contentToString()}" }
         val function =
             functions[eventName] ?: scope.get("on${eventName.firstCharUpperCase()}") as? Function
 
@@ -74,6 +82,4 @@ class NativeEventTarget(val scope: ScriptableObject) {
             }
         }
     }
-
-
 }

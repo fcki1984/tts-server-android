@@ -70,14 +70,18 @@ class SonicAudioProcessor() : BaseAudioProcessor() {
         outputBuffer.flip()
     }
 
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun onFlush() {
         super.onFlush()
-        sonic.flushStream()
+        if (::sonic.isInitialized) {
+            sonic.flushStream()
+        }
     }
 
     override fun onQueueEndOfStream() {
         super.onQueueEndOfStream()
-
-        sonic.flushStream()
+        if (::sonic.isInitialized) {
+            sonic.flushStream()
+        }
     }
 }

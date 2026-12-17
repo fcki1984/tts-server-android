@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 
 class NativeWebSocket constructor(
     val url: String = "",
-    val headers: Map<CharSequence, CharSequence> = emptyMap(),
+    val headers: Map<String, String> = emptyMap(),
 ) : IdScriptableObject() {
     constructor() : this("")
 
@@ -54,16 +54,17 @@ class NativeWebSocket constructor(
 
         private val client by lazy {
             OkHttpClient.Builder()
-                .writeTimeout(5, TimeUnit.SECONDS)
-                .readTimeout(5, TimeUnit.SECONDS)
-                .connectTimeout(5, TimeUnit.SECONDS)
-                .callTimeout(5, TimeUnit.SECONDS)
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .writeTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(0, TimeUnit.MILLISECONDS)
                 .build()
         }
     }
 
-
+    @Volatile
     private var readyState: Int = WS_CLOSED
+
+    @Volatile
     private var ws: WebSocket? = null
     private lateinit var event: NativeEventTarget
 
@@ -81,7 +82,6 @@ class NativeWebSocket constructor(
     }
 
     override fun initPrototypeId(id: Int) {
-
         var s = ""
         var arity = 0
         when (id) {
@@ -107,7 +107,6 @@ class NativeWebSocket constructor(
         }
         initPrototypeMethod(WEBSOCKET_TAG, id, s, arity)
     }
-
 
     override fun findPrototypeId(name: String?): Int {
         return when (name) {
@@ -140,36 +139,54 @@ class NativeWebSocket constructor(
             }
 
             Id_send -> {
-                when (val arg0 = args!![0]) {
+                val target = thisObj as? NativeWebSocket
+                    ?: throw ScriptRuntime.typeError("Invalid Websocket receiver")
+                if (args.isNullOrEmpty()) return false
+                when (val arg0 = args[0]) {
                     is CharSequence -> {
                         val text = arg0.toString()
                         logger.trace { "send text message: $text" }
-                        return ws?.send(text) == true
+                        return target.ws?.send(text) == true
                     }
 
                     is ByteArray -> {
-                        return sendBytes(arg0)
+                        return target.sendBytes(arg0)
                     }
 
                     is NativeUint8Array -> {
-                        return sendBytes(arg0.buffer.buffer)
+                        val backing = arg0.buffer.buffer
+                        val offset = arg0.byteOffset.coerceIn(0, backing.size)
+                        val end = (offset + arg0.byteLength).coerceIn(offset, backing.size)
+                        return target.sendBytes(backing.copyOfRange(offset, end))
                     }
 
                     is NativeArrayBuffer -> {
-                        return sendBytes(arg0.buffer)
+                        return target.sendBytes(arg0.buffer)
                     }
                 }
             }
 
             Id_close -> {
-                val code = ScriptRuntime.toInt32(args!![0])
-                val reason = ScriptRuntime.toString(args[1])
+                val target = thisObj as? NativeWebSocket
+                    ?: throw ScriptRuntime.typeError("Invalid Websocket receiver")
+                val code = if (!args.isNullOrEmpty() && args[0] != Undefined.instance) {
+                    ScriptRuntime.toInt32(args[0])
+                } else {
+                    1000
+                }
+                val reason = if (args != null && args.size > 1 && args[1] != Undefined.instance) {
+                    ScriptRuntime.toString(args[1])
+                } else {
+                    null
+                }
                 logger.trace { "closing: $code, $reason" }
-                return ws?.close(code, reason) ?: false
+                return target.ws?.close(code, reason) ?: false
             }
 
             Id_cancel -> {
-                ws?.cancel()
+                val target = thisObj as? NativeWebSocket
+                    ?: throw ScriptRuntime.typeError("Invalid Websocket receiver")
+                target.ws?.cancel()
                 return Undefined.instance
             }
         }
@@ -177,41 +194,51 @@ class NativeWebSocket constructor(
         return super.execIdCall(f, cx, scope, thisObj, args)
     }
 
-    @Suppress("UNCHECKED_CAST")
     @JSConstructor
     private fun js_constructor(
         cx: Context,
         scope: Scriptable,
         args: Array<out Any>?,
     ): Any {
-        val url = args!![0].toString()
-        val headers = args[1] as? Map<CharSequence, CharSequence> ?: emptyMap()
-        val obj = NativeWebSocket(url)
+        if (args.isNullOrEmpty() || args[0] == Undefined.instance) {
+            throw ScriptRuntime.typeError("Websocket requires a url argument")
+        }
+        val url = ScriptRuntime.toString(args[0])
+        val rawHeaders = args.getOrNull(1) as? Map<*, *>
+        val headerMap = buildMap {
+            rawHeaders?.forEach { (k, v) ->
+                if (k != null && v != null) put(k.toString(), v.toString())
+            }
+        }
+        val obj = NativeWebSocket(url, headerMap)
+        obj.readyState = WS_CONNECTING
         obj.defineProperty(
             "readyState",
-            ::readyState,
+            obj::readyState,
             null,
             ScriptableObject.READONLY
         )
-        event = NativeEventTarget(obj)
+        obj.event = NativeEventTarget(obj)
 
         val req = Request.Builder().url(url).apply {
-            for (header in headers) {
-                addHeader(header.key.toString(), header.value.toString())
+            for (header in headerMap) {
+                addHeader(header.key, header.value)
             }
         }.build()
 
         logger.trace { "connecting to $url" }
-        ws = client.newWebSocket(req, object : WebSocketListener() {
+        obj.ws = client.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                readyState = WS_OPEN
-                val res = withRhinoContext { NativeResponse.of(it, scope, response) }
-                event.emit("open", res)
+                obj.readyState = WS_OPEN
+                val res = runCatching {
+                    withRhinoContext { NativeResponse.of(it, scope, response) }
+                }.getOrNull()
+                obj.event.emit("open", res)
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                event.emit("message", text)
-                event.emit("text", text)
+                obj.event.emit("message", text)
+                obj.event.emit("text", text)
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
@@ -224,24 +251,26 @@ class NativeWebSocket constructor(
                         )
                     }
 
-                event.emit("message", buffer)
-                event.emit("binary", buffer)
+                obj.event.emit("message", buffer)
+                obj.event.emit("binary", buffer)
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                readyState = WS_CLOSING
-                ws?.close(code, reason) // call onClosed
+                obj.readyState = WS_CLOSING
+                webSocket.close(code, reason)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                readyState = WS_CLOSED
-                event.emit("close", code, reason)
+                obj.readyState = WS_CLOSED
+                obj.event.emit("close", code, reason)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                readyState = WS_CLOSED
-                val res = withRhinoContext { NativeResponse.of(it, scope, response) }
-                event.emit("error", t.message ?: "", res)
+                obj.readyState = WS_CLOSED
+                val res = runCatching {
+                    withRhinoContext { NativeResponse.of(it, scope, response) }
+                }.getOrNull()
+                obj.event.emit("error", t.message ?: "", res)
             }
         })
 

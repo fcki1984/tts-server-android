@@ -31,6 +31,8 @@ import com.github.jing332.tts_server_android.constant.AppConst
 import com.github.jing332.tts_server_android.constant.KeyConst
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import splitties.systemservices.powerManager
 
@@ -66,17 +68,27 @@ abstract class AbsForwarderService(
 
     private var listenAddress: String = ""
     private val mNotificationReceiver = NotificationActionReceiver()
-    protected val scope = CoroutineScope(Dispatchers.Default)
+    protected val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @SuppressLint("WakelockTimeout", "UnspecifiedRegisterReceiverFlag")
     override fun onCreate() {
         super.onCreate()
         isRunning = true
 
+        listenAddress = "localhost:$port"
+        initNotification(listenAddress)
+
         scope.launch {
-            val host = NetworkUtils.getLocalIpAddress().firstOrNull()?.hostName ?: "localhost"
-            listenAddress = "$host:$port"
-            withMain { initNotification(listenAddress) }
+            val host = NetworkUtils.getLocalIpAddress().firstOrNull()?.hostName
+            if (!host.isNullOrBlank()) {
+                val resolvedAddress = "$host:$port"
+                if (resolvedAddress != listenAddress) {
+                    listenAddress = resolvedAddress
+                    withMain {
+                        if (isRunning) initNotification(listenAddress)
+                    }
+                }
+            }
         }
 
         registerGlobalReceiver(
@@ -127,9 +139,10 @@ abstract class AbsForwarderService(
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
-        unregisterReceiver(mNotificationReceiver)
+        scope.cancel()
+        kotlin.runCatching { unregisterReceiver(mNotificationReceiver) }
 
-        wakeLock?.release()
+        if (wakeLock?.isHeld == true) wakeLock?.release()
         wakeLock = null
     }
 

@@ -72,12 +72,11 @@ class App : Application() {
         }
     }
 
-    @SuppressLint("UnspecifiedImmutableFlag")
     fun restart() {
-        val intent = packageManager.getLaunchIntentForPackage(packageName)!!
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        startActivity(intent);
-        //杀掉以前进程
-        Process.killProcess(Process.myPid());
+        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        startActivity(intent)
+        // 杀掉以前进程
+        Process.killProcess(Process.myPid())
     }
 }

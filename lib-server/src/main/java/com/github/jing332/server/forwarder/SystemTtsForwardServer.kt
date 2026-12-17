@@ -37,9 +37,10 @@ class SystemTtsForwardServer(val port: Int, val callback: Callback) : Server {
                 val uri = call.request.uri
                 val remoteAddress = call.request.origin.remoteAddress
 
+                val decodedUri = runCatching { uri.decodeURLQueryComponent() }.getOrDefault(uri)
                 callback.log(
                     level = Log.INFO,
-                    "$method: ${uri.decodeURLQueryComponent()} \n remote: $remoteAddress \n"
+                    "$method: $decodedUri \n remote: $remoteAddress \n"
                 )
             }
 
@@ -62,10 +63,13 @@ class SystemTtsForwardServer(val port: Int, val callback: Callback) : Server {
                             HttpStatusCode.OK,
                             contentLength = file.length()
                         ) {
-                            file.inputStream().use {
-                                it.copyTo(this)
+                            try {
+                                file.inputStream().use {
+                                    it.copyTo(this)
+                                }
+                            } finally {
+                                file.delete()
                             }
-                            file.delete()
                         }
                     }
                 }
