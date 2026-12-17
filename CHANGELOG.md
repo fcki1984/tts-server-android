@@ -1,5 +1,5 @@
 ### 新版维护更新
-- **构建与系统适配**：升级 Gradle 8.14.9、AGP 8.13.2、Kotlin 2.2.21、Android SDK 36（Android 16）及 Compose/Room/Media3/Coil/Ktor 等核心依赖（最低支持 Android 6.0 / API 23）
+- **构建与系统适配**：升级 Gradle 8.14.9、AGP 8.13.2、Kotlin 2.2.21、Android SDK 36（Android 16）及 Compose/Room/Media3/Coil/Ktor 等核心依赖（最低支持 Android 6.0 / API 23）；移除已停更且与 Compose 1.11 二进制不兼容的 `reorderable:0.9.6`、`accompanist-webview` 与 `aboutlibraries-compose`，改为项目内原生 Compose 1.11 实现（修复首页 `ShadowedDraggableItem` 启动 `NoSuchMethodError` 崩溃）
 - **Fork 维护与 CI 适配**：更新仓库链接与检查更新源至 `fcki1984/tts-server-android`，优化 GitHub Actions 测试与自动发布流程，支持无自定义签名时自动回退
 - **稳定性与 Bug 修复**：
   - 修复 JS 插件 `NativeWebSocket` 单参/无参越界崩溃、多实例状态互相覆盖、`Uint8Array` 切片偏移与 5 秒超时断连问题

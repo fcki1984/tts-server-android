@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
-import org.burnoutcrew.reorderable.ItemPosition
+import com.github.jing332.compose.reorderable.ItemPosition
 import java.util.Collections
 
 class ListManagerViewModel : ViewModel() {

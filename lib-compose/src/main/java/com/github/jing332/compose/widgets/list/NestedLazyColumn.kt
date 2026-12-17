@@ -17,9 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import org.burnoutcrew.reorderable.ReorderableItem
-import org.burnoutcrew.reorderable.detectReorderAfterLongPress
-import org.burnoutcrew.reorderable.rememberReorderableLazyListState
+import com.github.jing332.compose.reorderable.ReorderableItem
+import com.github.jing332.compose.reorderable.detectReorderAfterLongPress
+import com.github.jing332.compose.reorderable.rememberReorderableLazyListState
 
 @Preview
 @Composable

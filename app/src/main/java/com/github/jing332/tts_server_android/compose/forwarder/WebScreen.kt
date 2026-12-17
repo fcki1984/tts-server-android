@@ -5,10 +5,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.github.jing332.compose.widgets.AppWebView
-import com.google.accompanist.web.WebViewNavigator
-import com.google.accompanist.web.WebViewState
-import com.google.accompanist.web.rememberWebViewNavigator
-import com.google.accompanist.web.rememberWebViewState
+import com.github.jing332.compose.web.WebViewNavigator
+import com.github.jing332.compose.web.WebViewState
+import com.github.jing332.compose.web.rememberWebViewNavigator
+import com.github.jing332.compose.web.rememberWebViewState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("DEPRECATION")

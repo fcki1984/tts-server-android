@@ -62,9 +62,9 @@ import com.github.jing332.tts_server_android.compose.systts.sizeToToggleableStat
 import com.github.jing332.tts_server_android.service.systts.SystemTtsService
 import com.github.jing332.tts_server_android.utils.MyTools
 import okhttp3.internal.toLongOrDefault
-import org.burnoutcrew.reorderable.detectReorderAfterLongPress
-import org.burnoutcrew.reorderable.rememberReorderableLazyListState
-import org.burnoutcrew.reorderable.reorderable
+import com.github.jing332.compose.reorderable.detectReorderAfterLongPress
+import com.github.jing332.compose.reorderable.rememberReorderableLazyListState
+import com.github.jing332.compose.reorderable.reorderable
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable

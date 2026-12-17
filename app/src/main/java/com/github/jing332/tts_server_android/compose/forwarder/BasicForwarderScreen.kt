@@ -27,9 +27,9 @@ import com.github.jing332.compose.widgets.LocalBroadcastReceiver
 import com.github.jing332.tts_server_android.R
 import com.github.jing332.tts_server_android.service.forwarder.ForwarderServiceManager.startSysTtsForwarder
 import com.github.jing332.tts_server_android.service.forwarder.system.SysTtsForwarderService
-import com.google.accompanist.web.WebContent
-import com.google.accompanist.web.rememberSaveableWebViewState
-import com.google.accompanist.web.rememberWebViewNavigator
+import com.github.jing332.compose.web.WebContent
+import com.github.jing332.compose.web.rememberSaveableWebViewState
+import com.github.jing332.compose.web.rememberWebViewNavigator
 import kotlinx.coroutines.launch
 
 @OptIn(

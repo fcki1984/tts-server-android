@@ -15,8 +15,8 @@ import androidx.compose.ui.graphics.DefaultShadowColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import org.burnoutcrew.reorderable.ReorderableItem
-import org.burnoutcrew.reorderable.ReorderableState
+import com.github.jing332.compose.reorderable.ReorderableItem
+import com.github.jing332.compose.reorderable.ReorderableState
 
 @Composable
 fun LazyItemScope.ShadowedDraggableItem(

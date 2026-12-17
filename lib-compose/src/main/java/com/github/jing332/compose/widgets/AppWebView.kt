@@ -36,13 +36,13 @@ import androidx.core.os.bundleOf
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.github.jing332.common.utils.longToast
-import com.google.accompanist.web.AccompanistWebChromeClient
-import com.google.accompanist.web.AccompanistWebViewClient
-import com.google.accompanist.web.WebView
-import com.google.accompanist.web.WebViewNavigator
-import com.google.accompanist.web.WebViewState
-import com.google.accompanist.web.rememberWebViewNavigator
-import com.google.accompanist.web.rememberWebViewState
+import com.github.jing332.compose.web.AccompanistWebChromeClient
+import com.github.jing332.compose.web.AccompanistWebViewClient
+import com.github.jing332.compose.web.WebView
+import com.github.jing332.compose.web.WebViewNavigator
+import com.github.jing332.compose.web.WebViewState
+import com.github.jing332.compose.web.rememberWebViewNavigator
+import com.github.jing332.compose.web.rememberWebViewState
 import kotlin.math.roundToInt
 
 private fun isMobile(userAgent: String): Boolean {

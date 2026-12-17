@@ -49,10 +49,10 @@ import com.github.jing332.compose.widgets.AsyncCircleImage
 import com.github.jing332.tts_server_android.R
 import com.github.jing332.tts_server_android.compose.ComposeActivity
 import com.github.jing332.tts_server_android.compose.theme.AppTheme
-import com.google.accompanist.web.LoadingState
-import com.google.accompanist.web.WebViewState
-import com.google.accompanist.web.rememberWebViewNavigator
-import com.google.accompanist.web.rememberWebViewState
+import com.github.jing332.compose.web.LoadingState
+import com.github.jing332.compose.web.WebViewState
+import com.github.jing332.compose.web.rememberWebViewNavigator
+import com.github.jing332.compose.web.rememberWebViewState
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch

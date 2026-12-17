@@ -54,8 +54,8 @@ import com.github.jing332.compose.widgets.LongClickIconButton
 import com.github.jing332.compose.widgets.htmlcompose.HtmlText
 import com.github.jing332.tts_server_android.R
 import com.github.jing332.tts_server_android.conf.AppConfig
-import org.burnoutcrew.reorderable.ReorderableLazyListState
-import org.burnoutcrew.reorderable.detectReorder
+import com.github.jing332.compose.reorderable.ReorderableLazyListState
+import com.github.jing332.compose.reorderable.detectReorder
 
 
 @OptIn(ExperimentalFoundationApi::class)

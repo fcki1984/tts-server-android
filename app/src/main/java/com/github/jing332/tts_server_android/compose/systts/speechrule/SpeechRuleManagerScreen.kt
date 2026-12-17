@@ -60,9 +60,9 @@ import com.github.jing332.tts_server_android.compose.SharedViewModel
 import com.github.jing332.tts_server_android.compose.systts.ConfigDeleteDialog
 import com.github.jing332.tts_server_android.utils.MyTools
 import kotlinx.coroutines.flow.conflate
-import org.burnoutcrew.reorderable.detectReorderAfterLongPress
-import org.burnoutcrew.reorderable.rememberReorderableLazyListState
-import org.burnoutcrew.reorderable.reorderable
+import com.github.jing332.compose.reorderable.detectReorderAfterLongPress
+import com.github.jing332.compose.reorderable.rememberReorderableLazyListState
+import com.github.jing332.compose.reorderable.reorderable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
