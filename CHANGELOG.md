@@ -1,10 +1,11 @@
-- 有好的配置导入提示
-- 添加三种主题色
-- 新用户自动添加默认配置
-- 添加帮助文档，并自动显示
-- 朗读规则支持单条导出
-- 支持由调用者通过API指定发音配置
-- 修复朗读规则导出无拓展名
-- 修复本地TTS无法在编辑界面试听
-- 修复插件TTS附加数据不更新（解决Azure插件风格和角色变化问题）
-- 修复Android8及以下版本的备份问题
+### 新版维护更新
+- **构建与系统适配**：升级 Gradle 8.14.9、AGP 8.13.2、Kotlin 2.2.21、Android SDK 36（Android 16）及 Compose/Room/Media3/Coil/Ktor 等核心依赖（最低支持 Android 6.0 / API 23）
+- **Fork 维护与 CI 适配**：更新仓库链接与检查更新源至 `fcki1984/tts-server-android`，优化 GitHub Actions 测试与自动发布流程，支持无自定义签名时自动回退
+- **稳定性与 Bug 修复**：
+  - 修复 JS 插件 `NativeWebSocket` 单参/无参越界崩溃、多实例状态互相覆盖、`Uint8Array` 切片偏移与 5 秒超时断连问题
+  - 修复 `ExoAudioDecoder` 与 `BackstageWebView` 异步竞态卡死及重复回调崩溃
+  - 修复 `SystemTtsService` 唤醒锁释放崩溃、空指针风险与文本处理异常死锁
+  - 修复 `AbsForwarderService` 前台服务异步启动超时风险及 `App.restart()` 在 Android 9+ 重启崩溃
+  - 修复备用 TTS 切换重试条件反转、转发器网页首次加载报错与 URL 参数未编码问题、服务端临时 WAV 文件泄漏
+  - 修复 Android 6.0 `ReplaceRuleDao` API 兼容性、Sonic 音频处理器未初始化保护及多语言格式化错误
+- **质量保障**：新增 `NativeWebSocket`、`SonicAudioProcessor`、`SystemTtsForwardServer` 与备用 TTS 切换单元测试
